@@ -5,15 +5,17 @@
 A dedicated device tree for building **TWRP 12.1** for the
 **Samsung Galaxy A14 4G — SM-A145P**, based on the phone's own stock recovery file.
 
-> **Status: build 31 has been tested on the phone and works.**
+> **Status: builds 31 and 32 have been tested on the phone and work.**
 > Boot, display, touch, storage, the `super` logical partitions,
 > `Install Image` to logical partitions, their visibility in
 > **Advanced Wipe**, **Reboot → Recovery**, and persistent TWRP settings all
 > work correctly.
 >
-> Build 31 is the first build from the refreshed prebuilts: the tree now uses
-> the stock `recovery.img` of `A145PXXUEDZJ2` (security patch `2026-10-05`,
-> kernel `6.6.118`), and it was verified on a phone running that firmware.
+> Build 31 introduced the refreshed prebuilts (from `A145PXXUEDZJ2`) and build
+> 32 added the diagnostic script and the manual USB role switch. The tree now
+> carries the prebuilts extracted from the newer stock recovery of
+> `A145PXXSFDZK1` (security patch `2026-11-05`, kernel `6.6.118`); that refresh
+> has not been flashed yet.
 >
 > The only remaining limitation is **`/data` decryption**, which is practically
 > impossible from the `recovery` partition (section 9). This limitation stems from
@@ -64,9 +66,9 @@ phone in build 23 and re-confirmed in builds 30 and 31
 | Chipset | MediaTek **MT6768** (Helio G80/G85) |
 | Architecture | arm64-v8a + armeabi-v7a (`cortex-a55`) |
 | Android | 15 / One UI 7 |
-| Stock build | `A145PXXUEDZJ2` / `AP3A.240905.015.A2` |
-| Security patch | `2026-10-05` |
-| Fingerprint | `samsung/a14mnnxx/a14m:15/AP3A.240905.015.A2/A145PXXUEDZJ2:user/release-keys` |
+| Stock build | `A145PXXSFDZK1` / `AP3A.240905.015.A2` |
+| Security patch | `2026-11-05` |
+| Fingerprint | `samsung/a14mnnxx/a14m:15/AP3A.240905.015.A2/A145PXXSFDZK1:user/release-keys` |
 | Recovery partition | `80,740,352` bytes (p40) |
 | `super` partition | `9,126,805,504` bytes (p46) |
 
@@ -84,7 +86,7 @@ therefore match the hardware of this exact build.
 
 | File | Size | MD5 | Notes |
 |---|---:|---|---|
-| `prebuilt/kernel` | 14,025,042 | `e4443063921c342441c04cb5ae4ee4ea` | Stock `Image.gz` (gzip), kernel `6.6.118-android15-8-abA145PXXUEDZJ2-4k` |
+| `prebuilt/kernel` | 14,025,725 | `582898d5bc3b62156c3e58b2f12f4e26` | Stock `Image.gz` (gzip), kernel `6.6.118-android15-8-abA145PXXSFDZK1-4k` |
 | `prebuilt/dtb.img` | 182,127 | `ab5bacb2fe7589c25026e21ab718e5ef` | MT6768 base DTB (unchanged) |
 | `prebuilt/dtbo.img` | 79,837 | `08eba6a650cffcad2e8209398b135364` | DTBO for the `A14M MEA OPEN 00` board (unchanged) |
 | `prebuilt/modules/` | 25 MB | — | 198 `.ko` files + `modules.alias`, `modules.dep`, `modules.softdep`, `modules.load.recovery` |
@@ -99,14 +101,14 @@ ramdisk addr   : 0x47C80000
 tags    addr   : 0x4BC80000
 dtb     addr   : 0x4BC80000
 cmdline        : bootopt=64S3,32N2,64N2 loop.max_part=7
-board name     : SRPVJ12A014
-os version     : 15.0.0 / 2026-10
+board name     : SRPVJ12A015
+os version     : 15.0.0 / 2026-11
 ramdisk format : LZ4 (legacy frame)
 ```
 
 These values are set explicitly in `BoardConfig.mk`
-(`--board SRPVJ12A014`, `--dtb_offset 0x0bc08000`,
-`--os_version 15.0.0 --os_patch_level 2026-10`, `BOARD_RAMDISK_USE_LZ4`).
+(`--board SRPVJ12A015`, `--dtb_offset 0x0bc08000`,
+`--os_version 15.0.0 --os_patch_level 2026-11`, `BOARD_RAMDISK_USE_LZ4`).
 Changing any of them causes the bootloader to reject the image or the kernel
 to fail to find the ramdisk.
 
@@ -692,7 +694,31 @@ Numbers 0004 and 0006 were removed; their contents were merged into later patche
 
 ## 12) Changes
 
-### Documentation, diagnostics and USB role switch (unreleased)
+### Device tree refresh — `A145PXXSFDZK1` (unreleased)
+
+The prebuilts were re-extracted from the stock recovery image of the November
+2026 firmware (`A145PXXSFDZK1`, security patch `2026-11-05`):
+
+- `prebuilt/kernel` is now `6.6.118-android15-8-abA145PXXSFDZK1-4k` (was
+  `6.6.118-android15-8-abA145PXXUEDZJ2-4k`), 14,025,725 bytes, MD5
+  `582898d5bc3b62156c3e58b2f12f4e26`.
+- all 198 modules were re-extracted from the new ramdisk and carry the new
+  vermagic; `modules.alias`, `modules.dep`, `modules.softdep` and the module
+  list are unchanged. `touch_common_o22.ko` was re-patched with
+  `tools/patch_touch_bootmode.py` as before.
+- `prebuilt/dtb.img` and `prebuilt/dtbo.img` are byte-identical to the previous
+  build (MD5 unchanged), and the stock `recovery.fstab`,
+  `init.recovery.mt6768.rc` and `init.recovery.samsung.rc` are unchanged, so no
+  merge was needed.
+- the stock boot header now says board `SRPVJ12A015` (was `SRPVJ12A014`) and
+  OS patch level `2026-11` (was `2026-10`), so `BoardConfig.mk` was updated.
+- the fallback fingerprint/description in `twrp_a14m.mk` now uses
+  `A145PXXSFDZK1`.
+
+The next CI build will be the first one from `A145PXXSFDZK1`; it still has to be
+flashed and tested on the phone.
+
+### Documentation, diagnostics and USB role switch (build 32)
 
 - Documented the aftermarket HX83112F panel symptom and the `usb_restrict=1`
   OTG limitation from issue #7 (sections 8.9 and 10).

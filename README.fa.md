@@ -5,15 +5,17 @@
 درخت دستگاه (device tree) اختصاصی برای ساخت **TWRP 12.1** روی
 **Samsung Galaxy A14 4G — SM-A145P**، بر پایهٔ فایل ریکاوری استوک خودِ گوشی.
 
-> **وضعیت: بیلد ۳۱ روی گوشی تست شده و کار می‌کند.**
+> **وضعیت: بیلدهای ۳۱ و ۳۲ روی گوشی تست شده‌اند و کار می‌کنند.**
 > بوت، نمایشگر، تاچ، ذخیره‌سازی، پارتیشن‌های منطقی `super`،
 > `Install Image` روی پارتیشن‌های منطقی، دیده‌شدن آن‌ها در
 > **Advanced Wipe**، **Reboot → Recovery** و پایدارماندن تنظیمات TWRP
 > همگی درست کار می‌کنند.
 >
-> بیلد ۳۱ اولین بیلد از prebuiltهای به‌روزشده است: درخت اکنون از
-> `recovery.img` استوک `A145PXXUEDZJ2` (پچ امنیتی `2026-10-05`، کرنل
-> `6.6.118`) استفاده می‌کند و روی گوشی‌ای با همین فریمور تأیید شد.
+> بیلد ۳۱ prebuiltهای به‌روزشده را آورد (از `A145PXXUEDZJ2`) و بیلد ۳۲
+> اسکریپت تشخیصی و سوییچ دستی نقش USB را اضافه کرد. درخت اکنون prebuiltهای
+> استخراج‌شده از ریکاوری استوک جدیدتر `A145PXXSFDZK1` (پچ امنیتی
+> `2026-11-05`، کرنل `6.6.118`) را دارد؛ این به‌روزرسانی هنوز روی گوشی فلش
+> و تست نشده است.
 >
 > تنها محدودیت باقی‌مانده **رمزگشایی `/data`** است که از پارتیشن
 > `recovery` عملاً غیرممکن است (بخش ۹). این محدودیت ناشی از رفتار
@@ -63,9 +65,9 @@
 | چیپست | MediaTek **MT6768** (Helio G80/G85) |
 | معماری | arm64-v8a + armeabi-v7a (`cortex-a55`) |
 | اندروید | ۱۵ / One UI 7 |
-| بیلد استوک | `A145PXXUEDZJ2` / `AP3A.240905.015.A2` |
-| پچ امنیتی | `2026-10-05` |
-| فرگمنت | `samsung/a14mnnxx/a14m:15/AP3A.240905.015.A2/A145PXXUEDZJ2:user/release-keys` |
+| بیلد استوک | `A145PXXSFDZK1` / `AP3A.240905.015.A2` |
+| پچ امنیتی | `2026-11-05` |
+| فرگمنت | `samsung/a14mnnxx/a14m:15/AP3A.240905.015.A2/A145PXXSFDZK1:user/release-keys` |
 | پارتیشن ریکاوری | `80,740,352` بایت (p40) |
 | پارتیشن `super` | `9,126,805,504` بایت (p46) |
 
@@ -83,7 +85,7 @@
 
 | فایل | اندازه | MD5 | توضیح |
 |---|---:|---|---|
-| `prebuilt/kernel` | 14,025,042 | `e4443063921c342441c04cb5ae4ee4ea` | `Image.gz` استوک (gzip)، کرنل `6.6.118-android15-8-abA145PXXUEDZJ2-4k` |
+| `prebuilt/kernel` | 14,025,725 | `582898d5bc3b62156c3e58b2f12f4e26` | `Image.gz` استوک (gzip)، کرنل `6.6.118-android15-8-abA145PXXSFDZK1-4k` |
 | `prebuilt/dtb.img` | 182,127 | `ab5bacb2fe7589c25026e21ab718e5ef` | DTB پایهٔ MT6768 (بدون تغییر) |
 | `prebuilt/dtbo.img` | 79,837 | `08eba6a650cffcad2e8209398b135364` | DTBO برد `A14M MEA OPEN 00` (بدون تغییر) |
 | `prebuilt/modules/` | 25 MB | — | ۱۹۸ فایل `.ko` + `modules.alias`, `modules.dep`, `modules.softdep`, `modules.load.recovery` |
@@ -98,14 +100,14 @@ ramdisk addr   : 0x47C80000
 tags    addr   : 0x4BC80000
 dtb     addr   : 0x4BC80000
 cmdline        : bootopt=64S3,32N2,64N2 loop.max_part=7
-board name     : SRPVJ12A014
-os version     : 15.0.0 / 2026-10
+board name     : SRPVJ12A015
+os version     : 15.0.0 / 2026-11
 ramdisk format : LZ4 (legacy frame)
 ```
 
 این مقادیر در `BoardConfig.mk` صریحاً تنظیم شده‌اند
-(`--board SRPVJ12A014`, `--dtb_offset 0x0bc08000`,
-`--os_version 15.0.0 --os_patch_level 2026-10`, `BOARD_RAMDISK_USE_LZ4`).
+(`--board SRPVJ12A015`, `--dtb_offset 0x0bc08000`,
+`--os_version 15.0.0 --os_patch_level 2026-11`, `BOARD_RAMDISK_USE_LZ4`).
 تغییر هرکدام باعث می‌شود بوت‌لودر تصویر را رد کند یا کرنل ramdisk را
 پیدا نکند.
 
@@ -694,7 +696,30 @@ TZDEV ERR tz_iwsock_connect(624): Failed to connect socket root_task, error=-111
 
 ## ۱۲) تغییرات
 
-### مستندات، تشخیص و سوییچ نقش USB (منتشرنشده)
+### به‌روزرسانی درخت — `A145PXXSFDZK1` (منتشرنشده)
+
+prebuiltها از `recovery.img` استوک فریمور نوامبر ۲۰۲۶ (`A145PXXSFDZK1`،
+پچ امنیتی `2026-11-05`) دوباره استخراج شدند:
+
+- `prebuilt/kernel` اکنون `6.6.118-android15-8-abA145PXXSFDZK1-4k` است
+  (قبلاً `6.6.118-android15-8-abA145PXXUEDZJ2-4k`)، با ۱۴,۰۲۵,۷۲۵ بایت و MD5
+  `582898d5bc3b62156c3e58b2f12f4e26`.
+- هر ۱۹۸ ماژول از رم‌دیسک جدید استخراج شدند و vermagic جدید را دارند؛
+  `modules.alias`، `modules.dep`، `modules.softdep` و فهرست ماژول‌ها تغییری
+  نکرده‌اند. `touch_common_o22.ko` مثل قبل با
+  `tools/patch_touch_bootmode.py` دوباره پچ شد.
+- `prebuilt/dtb.img` و `prebuilt/dtbo.img` بایت‌به‌بایت با بیلد قبلی یکسان‌اند
+  (MD5 بدون تغییر)، و `recovery.fstab`، `init.recovery.mt6768.rc` و
+  `init.recovery.samsung.rc` استوک هم تغییری نکرده‌اند؛ پس نیازی به merge
+  نبود.
+- هدر بوت استوک اکنون برد `SRPVJ12A015` (قبلاً `SRPVJ12A014`) و سطح پچ
+  `2026-11` (قبلاً `2026-10`) دارد؛ بنابراین `BoardConfig.mk` به‌روز شد.
+- فرگمنت/توضیح fallback در `twrp_a14m.mk` اکنون `A145PXXSFDZK1` است.
+
+بیلد بعدی CI اولین بیلد از `A145PXXSFDZK1` خواهد بود و هنوز باید روی گوشی
+فلش و تست شود.
+
+### مستندات، تشخیص و سوییچ نقش USB (بیلد ۳۲)
 
 - علائم پنل آفترمارکت HX83112F و محدودیت OTG ناشی از `usb_restrict=1`
   از ایشو #۷ مستند شدند (بخشهای ۸.۹ و ۱۰).
