@@ -25,12 +25,21 @@ A dedicated device tree for building **TWRP 12.1** for the
 > Build 34 was flashed and confirmed both buttons exist and the host action
 > runs.
 >
-> Build 35 finishes USB-OTG storage support and was flashed and tested with a
+> Build 35 finished USB-OTG storage support and was flashed and tested with a
 > 15.9 GB FAT32 USB stick: the host action enables the charger's real 5 V
 > boost through the extcon `vbus_switch` node, the stick enumerates as
 > `/dev/block/sda`/`sda1`, mounts read-write at `/usb_otg`, and is selectable
 > as **USB-OTG** in **Mount** and **Install → Select Storage** next to
 > internal storage and MicroSD.
+>
+> Build 36 makes the role switch automatic. `usb_role_watch.sh` follows the
+> Type-C controller's `vbus_switch` state (which is not blocked by
+> `usb_notify_layer.usb_restrict=1`): when an OTG adapter is plugged in it
+> writes `cmode=2`, creates a fresh VBUS edge and rescans the SCSI hosts; when
+> the adapter is removed it returns to `cmode=3` so adb/MTP work again. Build
+> 36 was flashed and confirmed: an OTG stick mounted automatically without
+> pressing the **USB Role (OTG/ADB)** button, which remains as a manual
+> override/fallback.
 >
 > The only remaining limitation is **`/data` decryption**, which is practically
 > impossible from the `recovery` partition (section 9). This limitation stems from
@@ -48,7 +57,7 @@ Repository: `https://github.com/Behrooz140/android_device_samsung_a14m`
 | Display and brightness | ✅ | `TW_BRIGHTNESS_PATH` points to the real backlight |
 | Touch (Himax HX83112) | ✅ | The touch firmware is included in the ramdisk |
 | MicroSD read/write | ✅ | `/external_sd` (exFAT/vfat) |
-| USB-OTG storage in Mount / Select Storage | ✅ | Build 35 tested with a 15.9 GB FAT32 stick (`sda1` → `/usb_otg`); host boost + Mount + Select Storage (section 8.9) |
+| USB-OTG storage in Mount / Select Storage | ✅ | Build 36: automatic detection tested with a 15.9 GB FAT32 stick (`sda1` → `/usb_otg`); build 35 verified the manual host path. The GUI button remains as a fallback (section 8.9) |
 | Internal storage `/sdcard` | ⚠️ | Only when `/data` is mounted |
 | `super` logical partitions | ✅ | Read-only mount + `flashimg=1` |
 | `Install Image` to `system`/`vendor`/… | ✅ | Patch 0008: resize + writable remap + raw/sparse write |
@@ -582,7 +591,20 @@ keeps adb/MTP alive on those units, but it also turns host mode and the 5 V
 VBUS output off, so a USB-OTG mouse or keyboard will not power up
 (issue #7).
 
-The current tree adds a **USB Role (OTG/ADB)** button to the **Mount** page
+**Build 36 and later switch automatically.** `usb_role_watch.sh` (started by
+`init.recovery.mt6768.rc` on every boot) polls the Type-C controller's
+`vbus_switch`. That node is independent of `usb_notify_layer.usb_restrict=1`.
+On a `0 → 1` transition (OTG adapter plugged in) it writes `cmode=2`, drives
+a fresh VBUS edge (`0` then `1`) so an already-powered device re-signals the
+connect, waits a second and rescans the SCSI hosts. On `1 → 0` (adapter
+removed) it writes `cmode=3`, but only when the current mode is host, so adb
+and MTP come back. Because it acts only on transitions, a manual switch is
+not fought until the cable changes.
+
+The **USB Role (OTG/ADB)** button below is kept as a manual override and as
+a fallback if the automatic detection does not fire.
+
+The tree also has a **USB Role (OTG/ADB)** button on the **Mount** page
 (in the slot normally used by *Mount USB Storage*, which this device does not
 support). It opens a sub-page with:
 
@@ -619,12 +641,20 @@ USB mass storage then appears as `/dev/block/sda`. The tree also contains:
   this eMMC, and are unrelated to the USB disk named `sda`. The
   `preloader_a/b` links still point at the boot areas directly.
 
-Typical use: plug the stick in, open **Mount → USB Role (OTG/ADB) → USB Host
-(OTG)**, then (if the free-space figure still says 0 MB) tap **Refresh
-Sizes**. The **USB-OTG** checkbox can then be mounted, and the stick can be
-selected as the storage for Install or Backup. This was confirmed on build 35:
-a 15.9 GB FAT32 stick appeared as `sda`/`sda1`, mounted read-write at
+Typical use on build 36+: plug the stick in and wait for it to enumerate.
+TWRP switches to host automatically and the **USB-OTG** entry appears; if the
+free-space figure still says 0 MB, tap **Refresh Sizes**. The **USB-OTG**
+checkbox can then be mounted, and the stick can be selected as the storage
+for Install or Backup. On build 35 and earlier, or if automatic detection
+does not fire, open **Mount → USB Role (OTG/ADB) → USB Host (OTG)** first.
+This was confirmed on build 35 (manual action) and build 36 (automatic): a
+15.9 GB FAT32 stick appeared as `sda`/`sda1`, mounted read-write at
 `/usb_otg`, and **Install → Select Storage** listed it as USB-OTG.
+
+If `dmesg` shows `device descriptor read/64, error -71` or
+`unable to enumerate USB device`, the role switch worked but the stick,
+adapter or cable did not enumerate. Try the known-good stick and a different
+OTG adapter/cable; this is not a TWRP role problem.
 
 The previous workarounds remain available:
 
@@ -675,8 +705,9 @@ Consequences:
 - TWRP cannot unlock the encrypted `/data`; `/sdcard` is not
   available either.
 - Use **MicroSD** (`/external_sd`) or USB-OTG for backups. On units with
-  `usb_restrict=1`, use **Mount → USB Role (OTG/ADB) → USB Host (OTG)** to
-  power OTG storage or a mouse/keyboard (section 8.9).
+  `usb_restrict=1`, build 36+ powers OTG automatically when the adapter is
+  attached; the **Mount → USB Role (OTG/ADB) → USB Host (OTG)** button is the
+  manual fallback (section 8.9).
 - Backup no longer preselects `/data` (patch 0019), so a backup of the other
   partitions is not aborted by the `/data` mount failure (issue #5).
 - TWRP's own settings (timezone, haptics, screen timeout, TWRP folder) are
@@ -717,7 +748,7 @@ Consequences:
 | Logical partition missing from Wipe | `wipeingui` or patch 0012 | Flash build 20 or later |
 | `E:Unhandled flag: 'inlinecrypt'` | Unknown token in the fstab | Don't add `inlinecrypt` to `/data` |
 | Odin gets stuck at `FAIL` | KG/RMM or wrong `vbmeta`/model | Section 7.1 |
-| USB-OTG mouse/keyboard is not powered in TWRP | `usb_restrict=1` makes `usb_restrict.sh` force `cmode=3` (device), so host mode and 5 V VBUS are off | Use **Mount → USB Role (OTG/ADB) → USB Host (OTG)** in the latest build, or `/system/bin/usb_role.sh host` on build 32+ (issue #7, section 8.9) |
+| USB-OTG mouse/keyboard is not powered in TWRP | `usb_restrict=1` makes `usb_restrict.sh` force `cmode=3` (device), so host mode and 5 V VBUS are off | Build 36+ switches automatically when the Type-C adapter is attached; if it does not, use **Mount → USB Role (OTG/ADB) → USB Host (OTG)** or `/system/bin/usb_role.sh host` (issue #7, section 8.9) |
 
 If TWRP comes up but something is wrong, first grab `diag.txt` from the MicroSD;
 almost every "why" question is answered in that one file.
@@ -756,6 +787,22 @@ Numbers 0004 and 0006 were removed; their contents were merged into later patche
 ---
 
 ## 12) Changes
+
+### Automatic USB-OTG detection (build 36, tested)
+
+- New `/system/bin/usb_role_watch.sh` and an `usb-role-watch` init service
+  follow the Type-C controller's `vbus_switch`. On attach it switches MUSB to
+  host (`cmode=2`), creates a fresh VBUS edge and rescans the SCSI hosts; on
+  detach it returns to `cmode=3` when the current mode is host. The GUI
+  **USB Role (OTG/ADB)** button is unchanged and remains a manual
+  override/fallback.
+- The watcher exists because `usb_notify.c`'s `reserve_state_check()` returns
+  before clearing `booting_delay_sec` when `usb_restrict=1`, so the kernel
+  never delivers the host event itself.
+- `twrp-diag.sh` now also dumps `/tmp/usb_role_watch.log`.
+- Build 36 was flashed and confirmed: an OTG stick mounted automatically
+  without pressing the button; `twrp-diag` shows the `cmode 3 → 2` transition
+  and `vbus_switch 0 → 1` before enumeration.
 
 ### USB-OTG switch, storage and quieter logs (build 35, tested)
 
