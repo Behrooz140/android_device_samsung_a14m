@@ -5,17 +5,19 @@
 A dedicated device tree for building **TWRP 12.1** for the
 **Samsung Galaxy A14 4G — SM-A145P**, based on the phone's own stock recovery file.
 
-> **Status: builds 31 and 32 have been tested on the phone and work.**
+> **Status: builds 31, 32 and 33 have been tested on the phone and work.**
 > Boot, display, touch, storage, the `super` logical partitions,
 > `Install Image` to logical partitions, their visibility in
 > **Advanced Wipe**, **Reboot → Recovery**, and persistent TWRP settings all
 > work correctly.
 >
-> Build 31 introduced the refreshed prebuilts (from `A145PXXUEDZJ2`) and build
-> 32 added the diagnostic script and the manual USB role switch. The tree now
-> carries the prebuilts extracted from the newer stock recovery of
-> `A145PXXSFDZK1` (security patch `2026-11-05`, kernel `6.6.118`); that refresh
-> has not been flashed yet.
+> Build 31 introduced the refreshed prebuilts (from `A145PXXUEDZJ2`), build 32
+> added the diagnostic script and the manual USB role switch, and build 33 is
+> the first build based on `A145PXXSFDZK1` (security patch `2026-11-05`,
+> kernel `6.6.118`). Build 33 was flashed and tested on the phone; the
+> `twrp-diag` output confirms that the kernel and all 198 modules load from
+> `SFDZK1`, the HX83112F touch panel is detected, and the `super` partitions,
+> microSD, **Reboot → Recovery** and `.twrps` persistence all work.
 >
 > The only remaining limitation is **`/data` decryption**, which is practically
 > impossible from the `recovery` partition (section 9). This limitation stems from
@@ -694,7 +696,7 @@ Numbers 0004 and 0006 were removed; their contents were merged into later patche
 
 ## 12) Changes
 
-### Device tree refresh — `A145PXXSFDZK1` (unreleased)
+### Device tree refresh — `A145PXXSFDZK1` (build 33)
 
 The prebuilts were re-extracted from the stock recovery image of the November
 2026 firmware (`A145PXXSFDZK1`, security patch `2026-11-05`):
@@ -715,8 +717,14 @@ The prebuilts were re-extracted from the stock recovery image of the November
 - the fallback fingerprint/description in `twrp_a14m.mk` now uses
   `A145PXXSFDZK1`.
 
-The next CI build will be the first one from `A145PXXSFDZK1`; it still has to be
-flashed and tested on the phone.
+Build 33 was the first build from `A145PXXSFDZK1`; it was flashed and tested on
+the phone. The `twrp-diag` output confirmed that the kernel banner
+`6.6.118-android15-8-abA145PXXSFDZK1-4k` and all 198 modules with the new
+vermagic load without version/symbol errors, the Himax HX83112F touch panel
+works (`ID = 83, 11, 2F`, firmware and touch events), all eight `super` logical
+partitions mount as erofs, and **Reboot → Recovery** saves and reloads
+`.twrps` from `/cache/recovery/`. `/data` decryption remains impossible because
+the bootloader does not start TEE in recovery.
 
 ### Documentation, diagnostics and USB role switch (build 32)
 
