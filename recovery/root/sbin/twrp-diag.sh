@@ -111,7 +111,7 @@ dmesg > "$LOG/dmesg.txt" 2>/dev/null
   ls /sys/bus/usb/devices 2>/dev/null | tr '\n' ' '; echo
   ls /sys/class/scsi_device 2>/dev/null | tr '\n' ' '; echo
   echo "-- dmesg usb role"
-  dmesg 2>/dev/null | grep -iE 'usb_notify|extcon_usb|Type-C plug|cmode|host_id|usb_port_detach|usb-storage|uas|scsi|sd [0-9]|new (high|full|super)-speed USB device' | tail -80
+  dmesg 2>/dev/null | grep -iE 'usb_notify|usb_role_watch|extcon_usb|Type-C plug|cmode|host_id|usb_port_detach|usb-storage|uas|scsi|sd [0-9]|new (high|full|super)-speed USB device' | tail -80
   echo
   echo "== regulator summary (touch / panel rails) =="
   if [ -r /sys/kernel/debug/regulator/regulator_summary ]; then
