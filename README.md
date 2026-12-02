@@ -41,6 +41,12 @@ A dedicated device tree for building **TWRP 12.1** for the
 > pressing the **USB Role (OTG/ADB)** button, which remains as a manual
 > override/fallback.
 >
+> Build 37 hardens the watcher: the SCSI rescan now runs in a bounded
+> background worker (so a device that stalls during enumeration cannot block
+> the loop or hide its log line), the role is re-checked after every switch,
+> the service runs only when `usb_restrict=1`, and its actions are mirrored to
+> `/dev/kmsg` for `twrp-diag`.
+>
 > The only remaining limitation is **`/data` decryption**, which is practically
 > impossible from the `recovery` partition (section 9). This limitation stems from
 > the bootloader's behavior, not from a bug in the tree.
@@ -596,10 +602,15 @@ VBUS output off, so a USB-OTG mouse or keyboard will not power up
 `vbus_switch`. That node is independent of `usb_notify_layer.usb_restrict=1`.
 On a `0 → 1` transition (OTG adapter plugged in) it writes `cmode=2`, drives
 a fresh VBUS edge (`0` then `1`) so an already-powered device re-signals the
-connect, waits a second and rescans the SCSI hosts. On `1 → 0` (adapter
-removed) it writes `cmode=3`, but only when the current mode is host, so adb
-and MTP come back. Because it acts only on transitions, a manual switch is
-not fought until the cable changes.
+connect, waits a second and starts a SCSI rescan. Build 37 runs that rescan in
+a bounded background worker (up to 4 tries, 3 s each) so a slow or broken
+device cannot block the poll loop or delay the log line. After each switch the
+watcher re-reads `vbus_switch` and corrects the role if the cable changed
+meanwhile. On `1 → 0` (adapter removed) it writes `cmode=3`, but only when the
+current mode is host, so adb and MTP come back. Because it acts only on
+transitions, a manual switch is not fought until the cable changes. The service
+only runs when `usb_restrict=1`; on other units the kernel's own role switching
+is left alone.
 
 The **USB Role (OTG/ADB)** button below is kept as a manual override and as
 a fallback if the automatic detection does not fire.
@@ -803,6 +814,20 @@ Numbers 0004 and 0006 were removed; their contents were merged into later patche
 - Build 36 was flashed and confirmed: an OTG stick mounted automatically
   without pressing the button; `twrp-diag` shows the `cmode 3 → 2` transition
   and `vbus_switch 0 → 1` before enumeration.
+
+### Hardened USB-OTG watcher (build 37)
+
+- The SCSI rescan now runs in a background worker (`timeout 3`, up to four
+  tries, one worker at a time) so a device that stalls during enumeration can
+  neither block the `vbus` poll loop nor delay the `host:` log line.
+- After every switch the watcher re-reads `vbus_switch` and applies the
+  opposite role if the cable changed while it was busy, so a quick unplug and
+  replug cannot leave host mode enabled with nothing attached.
+- The service now exits quietly unless `usb_restrict=1`, leaving the kernel's
+  own role switching alone on other units.
+- Actions are mirrored to `/dev/kmsg`, and `twrp-diag.sh` greps
+  `usb_role_watch` in its dmesg section, so the role changes always survive in
+  a report.
 
 ### USB-OTG switch, storage and quieter logs (build 35, tested)
 
