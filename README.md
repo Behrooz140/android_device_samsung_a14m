@@ -5,7 +5,7 @@
 A dedicated device tree for building **TWRP 12.1** for the
 **Samsung Galaxy A14 4G — SM-A145P**, based on the phone's own stock recovery file.
 
-> **Status: builds 31, 32, 33 and 34 have been tested on the phone and work.**
+> **Status: builds 31, 32, 33, 34 and 35 have been tested on the phone and work.**
 > Boot, display, touch, storage, the `super` logical partitions,
 > `Install Image` to logical partitions, their visibility in
 > **Advanced Wipe**, **Reboot → Recovery**, and persistent TWRP settings all
@@ -25,11 +25,12 @@ A dedicated device tree for building **TWRP 12.1** for the
 > Build 34 was flashed and confirmed both buttons exist and the host action
 > runs.
 >
-> Build 35 (not flashed yet) finishes USB-OTG storage support: the host action
-> now also enables the charger's real 5 V boost through the extcon
-> `vbus_switch` node, and a **USB-OTG** entry is enabled in `twrp.flags`, so a
-> USB stick is expected in **Mount** and in **Install → Select Storage** next
-> to internal storage and MicroSD. The field test is still pending.
+> Build 35 finishes USB-OTG storage support and was flashed and tested with a
+> 15.9 GB FAT32 USB stick: the host action enables the charger's real 5 V
+> boost through the extcon `vbus_switch` node, the stick enumerates as
+> `/dev/block/sda`/`sda1`, mounts read-write at `/usb_otg`, and is selectable
+> as **USB-OTG** in **Mount** and **Install → Select Storage** next to
+> internal storage and MicroSD.
 >
 > The only remaining limitation is **`/data` decryption**, which is practically
 > impossible from the `recovery` partition (section 9). This limitation stems from
@@ -47,7 +48,7 @@ Repository: `https://github.com/Behrooz140/android_device_samsung_a14m`
 | Display and brightness | ✅ | `TW_BRIGHTNESS_PATH` points to the real backlight |
 | Touch (Himax HX83112) | ✅ | The touch firmware is included in the ramdisk |
 | MicroSD read/write | ✅ | `/external_sd` (exFAT/vfat) |
-| USB-OTG storage in Mount / Select Storage | ⚠️ | Build 35; host-mode switch plus the UPM6910 boost (section 8.9, field test pending) |
+| USB-OTG storage in Mount / Select Storage | ✅ | Build 35 tested with a 15.9 GB FAT32 stick (`sda1` → `/usb_otg`); host boost + Mount + Select Storage (section 8.9) |
 | Internal storage `/sdcard` | ⚠️ | Only when `/data` is mounted |
 | `super` logical partitions | ✅ | Read-only mount + `flashimg=1` |
 | `Install Image` to `system`/`vendor`/… | ✅ | Patch 0008: resize + writable remap + raw/sparse write |
@@ -621,7 +622,9 @@ USB mass storage then appears as `/dev/block/sda`. The tree also contains:
 Typical use: plug the stick in, open **Mount → USB Role (OTG/ADB) → USB Host
 (OTG)**, then (if the free-space figure still says 0 MB) tap **Refresh
 Sizes**. The **USB-OTG** checkbox can then be mounted, and the stick can be
-selected as the storage for Install or Backup.
+selected as the storage for Install or Backup. This was confirmed on build 35:
+a 15.9 GB FAT32 stick appeared as `sda`/`sda1`, mounted read-write at
+`/usb_otg`, and **Install → Select Storage** listed it as USB-OTG.
 
 The previous workarounds remain available:
 
@@ -672,7 +675,8 @@ Consequences:
 - TWRP cannot unlock the encrypted `/data`; `/sdcard` is not
   available either.
 - Use **MicroSD** (`/external_sd`) or USB-OTG for backups. On units with
-  `usb_restrict=1`, OTG host mode is disabled by the current build (section 8.9).
+  `usb_restrict=1`, use **Mount → USB Role (OTG/ADB) → USB Host (OTG)** to
+  power OTG storage or a mouse/keyboard (section 8.9).
 - Backup no longer preselects `/data` (patch 0019), so a backup of the other
   partitions is not aborted by the `/data` mount failure (issue #5).
 - TWRP's own settings (timezone, haptics, screen timeout, TWRP folder) are
@@ -753,7 +757,7 @@ Numbers 0004 and 0006 were removed; their contents were merged into later patche
 
 ## 12) Changes
 
-### USB-OTG switch, storage and quieter logs (build 35; field test pending)
+### USB-OTG switch, storage and quieter logs (build 35, tested)
 
 - Patch `0022-usb-otg-gui-toggle` adds a **USB Role (OTG/ADB)** button to the
   Mount page and a sub-page with **USB Host (OTG)** and **USB Device (ADB)**
@@ -780,8 +784,11 @@ Numbers 0004 and 0006 were removed; their contents were merged into later patche
   `recovery.log`; the parser still skips malformed lines silently.
 - Both patches are applied automatically by the CI workflow. Build 34 was
   flashed and confirmed the two USB Role buttons and the host action; build 35
-  adds the boost and storage entry and still needs a field test with a real
-  USB stick.
+  was flashed and tested with a real 15.9 GB FAT32 USB stick. The `twrp-diag`
+  output confirms `cmode=2`, `vbus_switch=1`, `otg` online, `sda`/`sda1`
+  enumeration, a read-write vfat mount at `/usb_otg`, and the stick listed in
+  **Install → Select Storage** as USB-OTG. The `usb_otg` host-notify
+  `booster` stays `OFF`, which shows the extcon path alone is sufficient.
 
 ### Device tree refresh — `A145PXXSFDZK1` (build 33)
 
