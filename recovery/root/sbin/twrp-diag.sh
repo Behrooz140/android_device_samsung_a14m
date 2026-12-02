@@ -88,6 +88,8 @@ dmesg > "$LOG/dmesg.txt" 2>/dev/null
   # cmode: 0 none, 1 normal, 2 host, 3 device (see usb_role.sh).
   echo "-- cmode: $(cat /sys/class/udc/musb-hdrc/device/cmode 2>/dev/null)"
   echo "-- usb_restrict: $(cat /sys/module/usb_notify_layer/parameters/usb_restrict 2>/dev/null)"
+  echo "-- usb_role_watch log"
+  cat /tmp/usb_role_watch.log 2>/dev/null
   for f in /sys/class/typec/*/data_role /sys/class/typec/*/power_role \
            /sys/class/typec/*/port_type /sys/class/extcon/*/state \
            /sys/devices/platform/extcon_usb/vbus_switch \

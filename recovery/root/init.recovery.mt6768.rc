@@ -81,6 +81,9 @@ on boot
     # adb/MTP never enumerate when the bootloader passes usb_restrict=1;
     # see usb_restrict.sh
     exec_start usb-restrict
+    # usb_notify_layer drops every role event when usb_restrict=1, so follow
+    # the Type-C attach/detach state ourselves (see usb_role_watch.sh).
+    start usb-role-watch
 
 on property:twrp.decrypt.run=1
     start decrypt
@@ -102,6 +105,14 @@ service usb-restrict /system/bin/usb_restrict.sh
     group root
     seclabel u:r:recovery:s0
     oneshot
+    disabled
+
+# mirrors the Type-C attach/detach state into musb so OTG works without the
+# Mount -> USB Role button (see usb_role_watch.sh)
+service usb-role-watch /system/bin/usb_role_watch.sh
+    user root
+    group root
+    seclabel u:r:recovery:s0
     disabled
 
 # ---------------------------------------------------------------------------
