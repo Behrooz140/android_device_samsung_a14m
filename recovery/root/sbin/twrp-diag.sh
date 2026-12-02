@@ -85,16 +85,31 @@ dmesg > "$LOG/dmesg.txt" 2>/dev/null
   cat /proc/mounts
   echo
   echo "== USB role / OTG =="
-  # cmode: 0 none, 1 normal, 2 host, 3 device (see usb_restrict.sh).
+  # cmode: 0 none, 1 normal, 2 host, 3 device (see usb_role.sh).
   echo "-- cmode: $(cat /sys/class/udc/musb-hdrc/device/cmode 2>/dev/null)"
   echo "-- usb_restrict: $(cat /sys/module/usb_notify_layer/parameters/usb_restrict 2>/dev/null)"
   for f in /sys/class/typec/*/data_role /sys/class/typec/*/power_role \
-           /sys/class/typec/*/port_type /sys/class/extcon/*/state; do
+           /sys/class/typec/*/port_type /sys/class/extcon/*/state \
+           /sys/devices/platform/extcon_usb/vbus_switch \
+           /sys/class/extcon/extcon0/device/vbus_switch \
+           /sys/class/host_notify/*/booster; do
     [ -r "$f" ] || continue
     echo "-- $f: $(cat "$f" 2>/dev/null | tr '\n' ' ')"
   done
+  echo "-- power supplies"
+  for p in /sys/class/power_supply/*; do
+    [ -e "$p" ] || continue
+    echo "-- ${p##*/}: online=$(cat "$p/online" 2>/dev/null) status=$(cat "$p/status" 2>/dev/null)"
+  done
+  echo "-- /proc/partitions"
+  cat /proc/partitions 2>/dev/null
+  echo "-- /dev/block/sd*"
+  ls -l /dev/block/sd* 2>/dev/null
+  echo "-- USB / SCSI devices"
+  ls /sys/bus/usb/devices 2>/dev/null | tr '\n' ' '; echo
+  ls /sys/class/scsi_device 2>/dev/null | tr '\n' ' '; echo
   echo "-- dmesg usb role"
-  dmesg 2>/dev/null | grep -iE 'usb_notify|extcon_usb|Type-C plug|cmode|host_id|usb_port_detach' | tail -60
+  dmesg 2>/dev/null | grep -iE 'usb_notify|extcon_usb|Type-C plug|cmode|host_id|usb_port_detach|usb-storage|uas|scsi|sd [0-9]|new (high|full|super)-speed USB device' | tail -80
   echo
   echo "== regulator summary (touch / panel rails) =="
   if [ -r /sys/kernel/debug/regulator/regulator_summary ]; then

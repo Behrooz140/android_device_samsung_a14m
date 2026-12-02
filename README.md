@@ -5,7 +5,7 @@
 A dedicated device tree for building **TWRP 12.1** for the
 **Samsung Galaxy A14 4G — SM-A145P**, based on the phone's own stock recovery file.
 
-> **Status: builds 31, 32 and 33 have been tested on the phone and work.**
+> **Status: builds 31, 32, 33 and 34 have been tested on the phone and work.**
 > Boot, display, touch, storage, the `super` logical partitions,
 > `Install Image` to logical partitions, their visibility in
 > **Advanced Wipe**, **Reboot → Recovery**, and persistent TWRP settings all
@@ -21,8 +21,15 @@ A dedicated device tree for building **TWRP 12.1** for the
 >
 > The tree also adds a **USB Role (OTG/ADB)** button to the Mount page, with
 > **USB Host (OTG)** and **USB Device (ADB)** actions on a sub-page, and
-> removes a noisy `matches was ...` debug print from TWRP's mount parser;
-> that build has not been flashed yet.
+> removes a noisy `matches was ...` debug print from TWRP's mount parser.
+> Build 34 was flashed and confirmed both buttons exist and the host action
+> runs.
+>
+> Build 35 (not flashed yet) finishes USB-OTG storage support: the host action
+> now also enables the charger's real 5 V boost through the extcon
+> `vbus_switch` node, and a **USB-OTG** entry is enabled in `twrp.flags`, so a
+> USB stick is expected in **Mount** and in **Install → Select Storage** next
+> to internal storage and MicroSD. The field test is still pending.
 >
 > The only remaining limitation is **`/data` decryption**, which is practically
 > impossible from the `recovery` partition (section 9). This limitation stems from
@@ -40,6 +47,7 @@ Repository: `https://github.com/Behrooz140/android_device_samsung_a14m`
 | Display and brightness | ✅ | `TW_BRIGHTNESS_PATH` points to the real backlight |
 | Touch (Himax HX83112) | ✅ | The touch firmware is included in the ramdisk |
 | MicroSD read/write | ✅ | `/external_sd` (exFAT/vfat) |
+| USB-OTG storage in Mount / Select Storage | ⚠️ | Build 35; host-mode switch plus the UPM6910 boost (section 8.9, field test pending) |
 | Internal storage `/sdcard` | ⚠️ | Only when `/data` is mounted |
 | `super` logical partitions | ✅ | Read-only mount + `flashimg=1` |
 | `Install Image` to `system`/`vendor`/… | ✅ | Patch 0008: resize + writable remap + raw/sparse write |
@@ -577,23 +585,53 @@ The current tree adds a **USB Role (OTG/ADB)** button to the **Mount** page
 (in the slot normally used by *Mount USB Storage*, which this device does not
 support). It opens a sub-page with:
 
-- **USB Host (OTG)** — writes `cmode=2`; the 5 V VBUS is enabled and a
-  USB-OTG mouse, keyboard or adapter can be used. adb/MTP disconnect while
-  this mode is active.
-- **USB Device (ADB)** — writes `cmode=3` again and restores adb/MTP.
+- **USB Host (OTG)** — writes `cmode=2` to the MUSB driver, then enables the
+  real 5 V boost (see below). A USB stick, mouse or keyboard can be used.
+  adb/MTP disconnect while this mode is active.
+- **USB Device (ADB)** — turns the boost off, writes `cmode=3` and restores
+  adb/MTP.
 
-Both buttons call `/system/bin/usb_role.sh`, so the behaviour is identical to
-the manual command below. The switch is temporary: `usb_restrict.sh` forces
-device mode again on every boot.
+These two buttons call `/system/bin/usb_role.sh`, so the behaviour is
+identical to the manual command below. (`usb_role.sh auto` exists as well, but
+has no dedicated GUI button.) The switch is temporary: `usb_restrict.sh`
+forces device mode again on every boot.
+
+Why two writes are needed: `cmode` only changes the MUSB role. The MUSB node
+on this board has no `vbus-supply` (the kernel logs `supply vbus not found,
+using dummy regulator`), so `cmode=2` starts the host controller but does not
+power the port. The actual boost is the charger's `usb-otg-vbus` regulator
+(UPM6910 on this board), owned by `extcon-mtk-usb` and exposed as
+`/sys/devices/platform/extcon_usb/vbus_switch`. That node works even with
+`usb_notify_layer.usb_restrict=1`, so `usb_role.sh host` writes `1` there
+after switching the role.
+
+USB mass storage then appears as `/dev/block/sda`. The tree also contains:
+
+- `system/etc/twrp.flags` with
+  `/usb_otg auto /dev/block/sda1 /dev/block/sda`, so the stick is listed as
+  **USB-OTG** in **Mount** and **Install → Select Storage** (filesystem
+  detected with blkid: vfat, exFAT, NTFS, ext4, …). `sda1` is the normal
+  partitioned case; `sda` is the fallback for an unpartitioned stick.
+- a cleaned-up `init.recovery.mt6768.rc`: the stock UFS boot-LUN
+  `symlink /dev/block/sda /dev/block/mmcblk0boot0` lines are gone. They only
+  ever created link names for `mmcblk0boot0/1`, failed with `File exists` on
+  this eMMC, and are unrelated to the USB disk named `sda`. The
+  `preloader_a/b` links still point at the boot areas directly.
+
+Typical use: plug the stick in, open **Mount → USB Role (OTG/ADB) → USB Host
+(OTG)**, then (if the free-space figure still says 0 MB) tap **Refresh
+Sizes**. The **USB-OTG** checkbox can then be mounted, and the stick can be
+selected as the storage for Install or Backup.
 
 The previous workarounds remain available:
 
 - use `adb shell twrp <command>` — TWRP's `twrp` CLI works even without touch;
 - from TWRP's Terminal (build 32+), run `/system/bin/usb_role.sh host` (or
   `auto`) before plugging the OTG device; `/system/bin/usb_role.sh device`
-  restores adb. On older builds the same can be done with
-  `echo 2 > /sys/class/udc/musb-hdrc/device/cmode` (host) or `echo 1` (auto).
-  Check `dmesg` and `/proc/bus/input/devices` afterwards.
+  restores adb. On older builds only `cmode` existed, so the port was not
+  powered; `echo 2 > /sys/class/udc/musb-hdrc/device/cmode` plus
+  `echo 1 > /sys/devices/platform/extcon_usb/vbus_switch` does the same thing
+  manually. Check `/proc/partitions` and `dmesg` afterwards.
 
 ---
 
@@ -715,20 +753,35 @@ Numbers 0004 and 0006 were removed; their contents were merged into later patche
 
 ## 12) Changes
 
-### USB-OTG switch and quieter logs (unreleased)
+### USB-OTG switch, storage and quieter logs (build 35; field test pending)
 
-- New patch `0022-usb-otg-gui-toggle` adds a **USB Role (OTG/ADB)** button to
-  the Mount page and a sub-page with **USB Host (OTG)** and
-  **USB Device (ADB)** buttons. They call `/system/bin/usb_role.sh`, so host
-  mode no longer needs a terminal or adb.
-  The setting is per-session; a reboot goes back to device mode through
-  `usb_restrict.sh`.
-- New patch `0023-quiet-mounts-debug` removes the
+- Patch `0022-usb-otg-gui-toggle` adds a **USB Role (OTG/ADB)** button to the
+  Mount page and a sub-page with **USB Host (OTG)** and **USB Device (ADB)**
+  buttons. They call `/system/bin/usb_role.sh`, so host mode no longer needs a
+  terminal or adb. The setting is per-session; a reboot goes back to device
+  mode through `usb_restrict.sh`.
+- `usb_role.sh host` now also writes `1` to
+  `/sys/devices/platform/extcon_usb/vbus_switch`, which enables the UPM6910
+  charger's 5 V boost. `usb_role.sh device` powers the port down before
+  returning to peripheral mode. The script logs the chosen node, the write
+  result, the final `cmode`, the `sd*` partitions, and waits briefly for
+  enumeration.
+- `system/etc/twrp.flags` enables `/usb_otg auto /dev/block/sda1
+  /dev/block/sda`, so an OTG stick appears as **USB-OTG** in Mount and in
+  Install → Select Storage. The `auto` filesystem lets TWRP probe vfat,
+  exFAT, NTFS or ext4 with blkid.
+- `init.recovery.mt6768.rc` no longer carries the stock UFS boot-LUN symlink
+  lines that failed with `File exists` on this eMMC.
+- `twrp-diag.sh` now records `vbus_switch`, power supplies, `/proc/partitions`,
+  `/dev/block/sd*`, SCSI devices, and USB/storage dmesg lines.
+- Patch `0023-quiet-mounts-debug` removes the
   `matches was N on <<...>>` debug print from TWRP's `mtdutils/mounts.c`.
   Opening the Mount page used to add hundreds of those lines to
   `recovery.log`; the parser still skips malformed lines silently.
-- Both patches are applied automatically by the CI workflow; no fstab or
-  init changes are needed.
+- Both patches are applied automatically by the CI workflow. Build 34 was
+  flashed and confirmed the two USB Role buttons and the host action; build 35
+  adds the boost and storage entry and still needs a field test with a real
+  USB stick.
 
 ### Device tree refresh — `A145PXXSFDZK1` (build 33)
 

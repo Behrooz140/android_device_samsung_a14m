@@ -57,9 +57,14 @@ on fs && property:ro.debuggable=0
     start adbd
 
 on post-fs
-    # Support A/B feature for EMMC and UFS boot region
-    symlink /dev/block/sda /dev/block/mmcblk0boot0
-    symlink /dev/block/sdb /dev/block/mmcblk0boot1
+    # Support A/B feature for EMMC and UFS boot region.
+    #
+    # The stock file also has "symlink /dev/block/sda /dev/block/mmcblk0boot0"
+    # (and sdb -> mmcblk0boot1) for UFS. On this eMMC board those link names
+    # already exist as real block devices, so init logs "File exists" on every
+    # boot; keep them out to avoid a misleading link if probe order changes.
+    # They are unrelated to USB storage, which uses /dev/block/sd* itself.
+    # The preloader_a/b links below point at the boot areas directly.
     symlink /dev/block/mmcblk0boot0 /dev/block/platform/bootdevice/by-name/preloader_a
     symlink /dev/block/mmcblk0boot1 /dev/block/platform/bootdevice/by-name/preloader_b
     symlink /dev/block/mmcblk0boot0 /dev/block/by-name/preloader_a

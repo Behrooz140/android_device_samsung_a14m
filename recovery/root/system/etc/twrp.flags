@@ -6,17 +6,18 @@
 # backs a mount point.
 #
 # ---------------------------------------------------------------------------
-# USB-OTG (test on the real device before uncommenting)
+# USB-OTG
 # ---------------------------------------------------------------------------
-# The MT6768 USB stack exposes mass storage as /dev/block/sdX. Most USB
-# drives have a single partition (sdX1); some have several. Uncomment the
-# block below once you have confirmed the device nodes with `ls /dev/block`
-# while a drive is plugged in.
+# The MT6768 USB stack exposes USB mass storage as /dev/block/sdX. "auto"
+# lets TWRP detect the real filesystem with blkid at mount time (vfat, exfat,
+# ntfs, ext4, ...), so one entry covers any stick. sda is the first SCSI disk;
+# sda1 is its first partition and sda covers unpartitioned "superfloppy"
+# drives. /dev/block/sda is free for USB: the eMMC partitions are mmcblk0*
+# and the stock UFS boot-LUN symlinks in init.recovery.mt6768.rc were only
+# ever link names for mmcblk0boot0/1, not for sda.
 #
-#/usb_otg           vfat     /dev/block/sda1  /dev/block/sda   flags=display="USB-OTG";storage;wipeingui;removable;backup=1
-#/usb_otg           vfat     /dev/block/sdb1  /dev/block/sdb   flags=display="USB-OTG";storage;wipeingui;removable;backup=1
+# The drive is also listed under Install -> Select Storage as "USB-OTG".
+# Plug the stick in, pick Mount -> USB Host (OTG) to power the port, then
+# press Refresh Sizes if the free-space figure still shows 0 MB.
 #
-# Alternative: bind-mount the whole block device instead of a partition
-# when the drive is unpartitioned:
-#
-#/usb_otg           vfat     /dev/block/sda                    flags=display="USB-OTG";storage;wipeingui;removable;backup=1
+/usb_otg           auto     /dev/block/sda1  /dev/block/sda   flags=display="USB-OTG";storage;wipeingui;removable;backup=1
