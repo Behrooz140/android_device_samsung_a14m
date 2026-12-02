@@ -19,6 +19,11 @@
 > پارتیشن‌های `super`، MicroSD، `Reboot → Recovery` و ماندگاری `.twrps`
 > درست کار می‌کنند.
 >
+> درخت فعلی دکمهٔ **USB Role (OTG/ADB)** را به صفحهٔ Mount و دکمه‌های
+> **USB Host (OTG)** و **USB Device (ADB)** را به یک زیرصفحه اضافه کرده و
+> چاپ دیباگ پرتکرار `matches was ...` را از پارسر mount حذف کرده است؛ این
+> بیلد هنوز روی گوشی فلش نشده است.
+>
 > تنها محدودیت باقی‌مانده **رمزگشایی `/data`** است که از پارتیشن
 > `recovery` عملاً غیرممکن است (بخش ۹). این محدودیت ناشی از رفتار
 > بوت‌لودر است، نه اشکال درخت.
@@ -140,7 +145,7 @@ device/samsung/a14m/
 │   ├── Android.bp              ← تعریف langsdorff_decrypt و gk_verify
 │   ├── langsdorff_decrypt.cpp  ← بازکردن FBE v2 + متادیتا با KeyMint
 │   └── gk_verify.cpp           ← تأیید رمز با gatekeeper هیدل ۱.۰
-├── patches/                    ← پچ‌های سورس TWRP (۰۰۰۱ تا ۰۰۲۱)
+├── patches/                    ← پچ‌های سورس TWRP (۰۰۰۱ تا ۰۰۲۳)
 ├── recovery/root/
 │   ├── init.recovery.mt6768.rc ← USB، TEE، سرویس decrypt، diag
 │   ├── init.recovery.samsung.rc← آماده‌سازی efs
@@ -566,7 +571,20 @@ cmdline میآورد (روی برخی SM-A145P و همینطور SM-A145R دید
 روی آن دستگاهها زنده نگه میدارد، ولی حالت host و خروجی ۵ ولت VBUS را هم
 خاموش میکند، بنابراین ماوس یا کیبورد USB-OTG روشن نمیشود (ایشو #۷).
 
-در حال حاضر کلید گرافیکی برای آن وجود ندارد. راهحلهای موقتی:
+درخت فعلی دکمهٔ **USB Role (OTG/ADB)** را به صفحهٔ **Mount** اضافه می‌کند
+(در جای دکمهٔ *Mount USB Storage* که این دستگاه از آن پشتیبانی نمی‌کند).
+این دکمه یک زیرصفحه باز می‌کند با:
+
+- **USB Host (OTG)** — مقدار `cmode=2` را می‌نویسد؛ خروجی ۵ ولت VBUS روشن
+  می‌شود و ماوس/کیبورد/آداپتور USB-OTG کار می‌کند. در این حالت adb/MTP
+  قطع می‌شوند.
+- **USB Device (ADB)** — دوباره `cmode=3` می‌نویسد و adb/MTP را برمی‌گرداند.
+
+هر دو دکمه `/system/bin/usb_role.sh` را صدا می‌زنند، پس رفتارشان دقیقاً مثل
+دستور دستی زیر است. این تغییر موقتی است: `usb_restrict.sh` در هر بوت دوباره
+حالت device را تحمیل می‌کند.
+
+راه‌حل‌های قبلی هم هنوز کار می‌کنند:
 
 - از `adb shell twrp <command>` استفاده کنید — CLI مربوط به `twrp` حتی
   بدون تاچ هم کار میکند؛
@@ -576,7 +594,7 @@ cmdline میآورد (روی برخی SM-A145P و همینطور SM-A145R دید
   در بیلدهای قدیمیتر همان کار را میشود با
   `echo 2 > /sys/class/udc/musb-hdrc/device/cmode` (host) یا `echo 1`
   (خودکار) انجام داد. بعد از آن `dmesg` و `/proc/bus/input/devices` را
-  بررسی کنید. این تغییر موقتی است و با ریبوت دوباره حالت device برمیگردد.
+  بررسی کنید.
 
 ---
 
@@ -660,7 +678,7 @@ TZDEV ERR tz_iwsock_connect(624): Failed to connect socket root_task, error=-111
 | پارتیشن منطقی در Wipe نیست | `wipeingui` یا پچ ۰۰۱۲ | نسخهٔ بیلد ۲۰ به بعد را فلش کنید |
 | `E:Unhandled flag: 'inlinecrypt'` | توکن ناشناخته در fstab | `inlinecrypt` را به `/data` اضافه نکنید |
 | Odin روی `FAIL` می‌ماند | KG/RMM یا `vbmeta`/مدل اشتباه | بخش ۷.۱ |
-| ماوس/کیبورد USB-OTG در TWRP روشن نمیشود | `usb_restrict=1` باعث میشود `usb_restrict.sh` حالت `cmode=3` (device) را تحمیل کند و host و VBUS ۵ ولت خاموش باشد | طبیعی در بیلد فعلی (ایشو #۷، بخش ۸.۹)؛ از `adb shell twrp ...` یا `/system/bin/usb_role.sh host` در بیلد ۳۲ به بعد استفاده کنید |
+| ماوس/کیبورد USB-OTG در TWRP روشن نمی‌شود | `usb_restrict=1` باعث می‌شود `usb_restrict.sh` حالت `cmode=3` (device) را تحمیل کند و host و VBUS ۵ ولت خاموش باشد | در آخرین بیلد از **Mount → USB Role (OTG/ADB) → USB Host (OTG)** یا از `/system/bin/usb_role.sh host` در بیلد ۳۲ به بعد استفاده کنید (ایشو #۷، بخش ۸.۹) |
 
 اگر TWRP بالا می‌آید ولی مشکلی هست، اول `diag.txt` را از MicroSD
 بردارید؛ تقریباً همهٔ سؤال‌های «چرا» در همان یک فایل جواب دارند.
@@ -693,10 +711,27 @@ TZDEV ERR tz_iwsock_connect(624): Failed to connect socket root_task, error=-111
 | `0019-do-not-preselect-data` | بکاپ دیگر `/data` را در دستگاه‌های dynamic partition از پیش انتخاب نمی‌کند |
 | `0020-persist-settings-in-cache` | ذخیرهٔ `.twrps` در `/cache/recovery/` وقتی `/data` رمزگشایی نمی‌شود |
 | `0021-quiet-super-mount-failures` | نگه‌داشتن پیام «failed to mount» پارتیشن `super` در لاگ به‌جای خطای سرخ رابط گرافیکی |
+| `0022-usb-otg-gui-toggle` | دکمهٔ USB Role (OTG/ADB) در صفحهٔ Mount و زیرصفحهٔ USB Host (OTG) / USB Device (ADB)، با پشتیبانی `usb_role.sh` |
+| `0023-quiet-mounts-debug` | حذف چاپ دیباگ `matches was ...` از `mtdutils/mounts.c` |
 
 ---
 
 ## ۱۲) تغییرات
+
+### سوییچ USB-OTG و لاگ‌های تمیزتر (منتشرنشده)
+
+- پچ جدید `0022-usb-otg-gui-toggle` دکمهٔ **USB Role (OTG/ADB)** را به
+  صفحهٔ Mount و یک زیرصفحه با دکمه‌های **USB Host (OTG)** و
+  **USB Device (ADB)** اضافه می‌کند. هر دو `/system/bin/usb_role.sh` را صدا
+  می‌زنند، بنابراین برای حالت host دیگر نیازی به ترمینال یا adb نیست. این
+  تنظیم موقتی است و با هر ریبوت، `usb_restrict.sh` دوباره حالت device را
+  برمی‌گرداند.
+- پچ جدید `0023-quiet-mounts-debug` چاپ دیباگ
+  `matches was N on <<...>>` را از `mtdutils/mounts.c` حذف می‌کند. باز
+  کردن صفحهٔ Mount قبلاً صدها خط از این پیام را به `recovery.log` اضافه
+  می‌کرد؛ حالا خطوط ناقص بی‌صدا رد می‌شوند.
+- هر دو پچ به‌صورت خودکار توسط workflow CI اعمال می‌شوند و نیازی به تغییر
+  fstab یا init ندارند.
 
 ### به‌روزرسانی درخت — `A145PXXSFDZK1` (بیلد ۳۳)
 

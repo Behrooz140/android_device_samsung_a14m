@@ -19,6 +19,11 @@ A dedicated device tree for building **TWRP 12.1** for the
 > `SFDZK1`, the HX83112F touch panel is detected, and the `super` partitions,
 > microSD, **Reboot → Recovery** and `.twrps` persistence all work.
 >
+> The tree also adds a **USB Role (OTG/ADB)** button to the Mount page, with
+> **USB Host (OTG)** and **USB Device (ADB)** actions on a sub-page, and
+> removes a noisy `matches was ...` debug print from TWRP's mount parser;
+> that build has not been flashed yet.
+>
 > The only remaining limitation is **`/data` decryption**, which is practically
 > impossible from the `recovery` partition (section 9). This limitation stems from
 > the bootloader's behavior, not from a bug in the tree.
@@ -141,7 +146,7 @@ device/samsung/a14m/
 │   ├── Android.bp              ← defines langsdorff_decrypt and gk_verify
 │   ├── langsdorff_decrypt.cpp  ← unlocks FBE v2 + metadata with KeyMint
 │   └── gk_verify.cpp           ← password verification with gatekeeper HIDL 1.0
-├── patches/                    ← TWRP source patches (0001 to 0021)
+├── patches/                    ← TWRP source patches (0001 to 0023)
 ├── recovery/root/
 │   ├── init.recovery.mt6768.rc ← USB, TEE, decrypt service, diag
 │   ├── init.recovery.samsung.rc← efs preparation
@@ -568,15 +573,27 @@ keeps adb/MTP alive on those units, but it also turns host mode and the 5 V
 VBUS output off, so a USB-OTG mouse or keyboard will not power up
 (issue #7).
 
-There is no GUI switch for this yet. Workarounds:
+The current tree adds a **USB Role (OTG/ADB)** button to the **Mount** page
+(in the slot normally used by *Mount USB Storage*, which this device does not
+support). It opens a sub-page with:
+
+- **USB Host (OTG)** — writes `cmode=2`; the 5 V VBUS is enabled and a
+  USB-OTG mouse, keyboard or adapter can be used. adb/MTP disconnect while
+  this mode is active.
+- **USB Device (ADB)** — writes `cmode=3` again and restores adb/MTP.
+
+Both buttons call `/system/bin/usb_role.sh`, so the behaviour is identical to
+the manual command below. The switch is temporary: `usb_restrict.sh` forces
+device mode again on every boot.
+
+The previous workarounds remain available:
 
 - use `adb shell twrp <command>` — TWRP's `twrp` CLI works even without touch;
 - from TWRP's Terminal (build 32+), run `/system/bin/usb_role.sh host` (or
   `auto`) before plugging the OTG device; `/system/bin/usb_role.sh device`
   restores adb. On older builds the same can be done with
   `echo 2 > /sys/class/udc/musb-hdrc/device/cmode` (host) or `echo 1` (auto).
-  Check `dmesg` and `/proc/bus/input/devices` afterwards. The switch is
-  temporary: a reboot always returns to device mode.
+  Check `dmesg` and `/proc/bus/input/devices` afterwards.
 
 ---
 
@@ -658,7 +675,7 @@ Consequences:
 | Logical partition missing from Wipe | `wipeingui` or patch 0012 | Flash build 20 or later |
 | `E:Unhandled flag: 'inlinecrypt'` | Unknown token in the fstab | Don't add `inlinecrypt` to `/data` |
 | Odin gets stuck at `FAIL` | KG/RMM or wrong `vbmeta`/model | Section 7.1 |
-| USB-OTG mouse/keyboard is not powered in TWRP | `usb_restrict=1` makes `usb_restrict.sh` force `cmode=3` (device), so host mode and 5 V VBUS are off | Expected with the current build (issue #7, section 8.9); use `adb shell twrp ...`, or `/system/bin/usb_role.sh host` on build 32+ |
+| USB-OTG mouse/keyboard is not powered in TWRP | `usb_restrict=1` makes `usb_restrict.sh` force `cmode=3` (device), so host mode and 5 V VBUS are off | Use **Mount → USB Role (OTG/ADB) → USB Host (OTG)** in the latest build, or `/system/bin/usb_role.sh host` on build 32+ (issue #7, section 8.9) |
 
 If TWRP comes up but something is wrong, first grab `diag.txt` from the MicroSD;
 almost every "why" question is answered in that one file.
@@ -691,10 +708,27 @@ Numbers 0004 and 0006 were removed; their contents were merged into later patche
 | `0019-do-not-preselect-data` | Backup no longer preselects `/data` on dynamic-partition devices |
 | `0020-persist-settings-in-cache` | Storing `.twrps` in `/cache/recovery/` when `/data` cannot be decrypted |
 | `0021-quiet-super-mount-failures` | Keeping the "failed to mount" message of a `super` partition in the log instead of a red GUI error |
+| `0022-usb-otg-gui-toggle` | USB Role (OTG/ADB) button on the Mount page and a sub-page with USB Host (OTG) / USB Device (ADB), backed by `usb_role.sh` |
+| `0023-quiet-mounts-debug` | Removing the `matches was ...` debug print from `mtdutils/mounts.c` |
 
 ---
 
 ## 12) Changes
+
+### USB-OTG switch and quieter logs (unreleased)
+
+- New patch `0022-usb-otg-gui-toggle` adds a **USB Role (OTG/ADB)** button to
+  the Mount page and a sub-page with **USB Host (OTG)** and
+  **USB Device (ADB)** buttons. They call `/system/bin/usb_role.sh`, so host
+  mode no longer needs a terminal or adb.
+  The setting is per-session; a reboot goes back to device mode through
+  `usb_restrict.sh`.
+- New patch `0023-quiet-mounts-debug` removes the
+  `matches was N on <<...>>` debug print from TWRP's `mtdutils/mounts.c`.
+  Opening the Mount page used to add hundreds of those lines to
+  `recovery.log`; the parser still skips malformed lines silently.
+- Both patches are applied automatically by the CI workflow; no fstab or
+  init changes are needed.
 
 ### Device tree refresh — `A145PXXSFDZK1` (build 33)
 

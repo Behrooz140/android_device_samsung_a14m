@@ -1,0 +1,13 @@
+diff --git a/mtdutils/mounts.c b/mtdutils/mounts.c
+index cd3738a..8fb2337 100644
+--- a/mtdutils/mounts.c
++++ b/mtdutils/mounts.c
+@@ -137,8 +137,6 @@ scan_mounted_volumes()
+             v->mount_point = strdup(mount_point);
+             v->filesystem = strdup(filesystem);
+             v->flags = strdup(flags);
+-        } else {
+-printf("matches was %d on <<%.40s>>\n", matches, bufp);
+         }
+ 
+         /* Eat the line.

@@ -9,6 +9,9 @@
 # This is intentionally temporary: usb_restrict.sh still forces device mode on
 # every boot when usb_notify_layer.usb_restrict=1, so a reboot always brings adb
 # back.  No setting is persisted.
+#
+# TWRP's Mount page calls this script through the "usbrole" GUI action (patch
+# 0022), so the same host/device switch is available without a terminal.
 CMODE=/sys/class/udc/musb-hdrc/device/cmode
 
 case "${1:-}" in
