@@ -45,7 +45,10 @@ A dedicated device tree for building **TWRP 12.1** for the
 > background worker (so a device that stalls during enumeration cannot block
 > the loop or hide its log line), the role is re-checked after every switch,
 > the service runs only when `usb_restrict=1`, and its actions are mirrored to
-> `/dev/kmsg` for `twrp-diag`.
+> `/dev/kmsg` for `twrp-diag`. Build 37 was flashed and tested too: with a
+> working OTG adapter the stick was read automatically. A faulty OTG adapter
+> produced `device descriptor read/64, error -71` and no `sda`; replacing the
+> adapter fixed it.
 >
 > The only remaining limitation is **`/data` decryption**, which is practically
 > impossible from the `recovery` partition (section 9). This limitation stems from
@@ -665,7 +668,8 @@ This was confirmed on build 35 (manual action) and build 36 (automatic): a
 If `dmesg` shows `device descriptor read/64, error -71` or
 `unable to enumerate USB device`, the role switch worked but the stick,
 adapter or cable did not enumerate. Try the known-good stick and a different
-OTG adapter/cable; this is not a TWRP role problem.
+OTG adapter/cable; this is not a TWRP role problem. In testing, replacing a
+faulty OTG adapter removed these errors and the stick was read.
 
 The previous workarounds remain available:
 
@@ -815,7 +819,7 @@ Numbers 0004 and 0006 were removed; their contents were merged into later patche
   without pressing the button; `twrp-diag` shows the `cmode 3 → 2` transition
   and `vbus_switch 0 → 1` before enumeration.
 
-### Hardened USB-OTG watcher (build 37)
+### Hardened USB-OTG watcher (build 37, tested)
 
 - The SCSI rescan now runs in a background worker (`timeout 3`, up to four
   tries, one worker at a time) so a device that stalls during enumeration can
@@ -828,6 +832,9 @@ Numbers 0004 and 0006 were removed; their contents were merged into later patche
 - Actions are mirrored to `/dev/kmsg`, and `twrp-diag.sh` greps
   `usb_role_watch` in its dmesg section, so the role changes always survive in
   a report.
+- Build 37 was flashed and tested: OTG storage was read with a working
+  adapter. A faulty OTG adapter caused `error -71` and no `sda` before it was
+  replaced, confirming that the earlier enumeration failure was hardware-side.
 
 ### USB-OTG switch, storage and quieter logs (build 35, tested)
 
